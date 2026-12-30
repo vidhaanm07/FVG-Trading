@@ -1,57 +1,117 @@
-# Gold (XAUUSD) Live Chart and FVG Autotrader
+# Gold (XAUUSD) FVG Trading
 
-A prototype with a live gold chart and a Fair Value Gap (FVG) practice trader.
+A live gold chart and a Fair Value Gap (FVG) practice trader that runs in your browser. It sends no real orders.
+
+**Live site:** https://fvgtrading.vercel.app
+
+| Page | Address | Price source |
+|---|---|---|
+| Live chart | https://fvgtrading.vercel.app | TradingView (Vantage or OANDA) |
+| FVG autotrader | https://fvgtrading.vercel.app/gold-autotrader.html | Deriv |
+
+The two pages use different feeds, so their prices will not match exactly.
+
+## Live chart
+
+- Timeframes: 1, 5, 10, 15 and 30 minutes, 1 and 4 hours.
+- Feed: `VANTAGE:XAUUSD` or `OANDA:XAUUSD`.
+- TradingView drawing tools and indicators, in India time.
+- It does not show the bot's gaps.
+
+## FVG autotrader
+
+### Quick start
+
+1. Open the autotrader page and wait for **LIVE: XAUUSD from Deriv**.
+2. Pick a timeframe and check the trading rules.
+3. Press **Start bot**. Allow notifications if you want pop-up alerts.
+4. Keep the tab open. **Pause bot** stops new entries.
+
+If the page shows **NOT LIVE**, do not rely on the prices. The market may be closed or the connection may have dropped.
+
+### What a Fair Value Gap is
+
+It is a price gap across three candles.
+
+- **Bullish (buy) gap:** the third candle's low is above the first candle's high.
+- **Bearish (sell) gap:** the third candle's high is below the first candle's low.
+
+### Reading the chart
+
+- Green boxes are buy gaps and red boxes are sell gaps. Details are written in dark pink.
+- `*` means the gap is partly filled.
+- **↑ Above** and **↓ Below** list gaps outside the visible price range.
+- Dashed lines show the entry, stop and target (planned or open).
+- The gold line is the 9-bar average.
+- Very thin gaps are drawn slightly taller so the text fits.
+
+### Controls
+
+| Control | Action |
+|---|---|
+| Timeframe | 5, 15 or 30 minutes, 1 or 4 hours |
+| Candles shown, Zoom in, Zoom out, mouse wheel | Change how many candles you see |
+| Drag the chart | Scroll through time and price |
+| Drag the price scale | Stretch or squeeze prices |
+| Double-click | Reset the price scale |
+| Pinch (touch) | Zoom |
+| Latest | Return to the newest candle |
+| Go to date | Jump to a loaded date |
+| Full screen | Enlarge the chart |
+| Draw zone, Delete selected zone | Add or remove your own zones |
+| Test alert | Check sound and notifications |
+| Reset | Stop the bot and clear practice trades |
+
+Your drawn zones are saved in this browser only. The bot does not trade them.
+
+### Trading rules
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Smallest gap ($) | 0.1 | Smaller gaps are ignored |
+| Stop beyond gap ($) | 1 | Stop distance past the far side |
+| Target (times risk) | 2 | Profit target as a multiple of risk |
+| Lot size | 0.01 | Used to calculate practice profit |
+| Stop after total loss ($) | 30 | Stops the bot at this loss |
+| Follow 9-bar average | No | If Yes, trade only in the average's direction |
+
+- Entry is on the first return to an untouched gap, checked on completed 5-minute candles.
+- Only one trade is open at a time.
+- Partly filled gaps are shown but not traded.
+- Gaps expire after 200 candles of the selected timeframe.
+- Profit = price move in your favour × lot size × 100.
+
+Changing the timeframe, smallest gap or average setting clears the practice trades.
 
 ## Files
 
-| File | Where it goes | Purpose |
-|---|---|---|
-| `index.html` | GitHub / Vercel | Live TradingView chart |
-| `gold-autotrader.html` | GitHub / Vercel and your PC | FVG chart, alerts, practice trades |
-| `vercel.json` | GitHub / Vercel | Forwards `/candles` to your PC |
-| `autotrader_server.py` | Your PC | Serves live MT5 candles |
+| File | Purpose |
+|---|---|
+| `index.html` | Live chart |
+| `gold-autotrader.html` | FVG chart, alerts and practice trades |
+| `vercel.json` | Older `/candles` forwarding to a PC server. The current autotrader does not use it |
 
-## Run on your PC
+## Deploy
 
-Needs Windows, Python 3.12 and MetaTrader 5 open and logged in. Keep `autotrader_server.py` and `gold-autotrader.html` in the same folder, then in PowerShell:
+1. Commit your changes to the GitHub repository.
+2. Vercel redeploys if the repository is connected to it.
+3. Press Ctrl+F5 to load the new version.
 
-```powershell
-python -m pip install MetaTrader5
-$env:DASH_PASSWORD="choose-a-long-password"   # 12+ characters
-python autotrader_server.py
-```
+No build step, server or password is needed for the current pages. An internet connection is required.
 
-Open http://127.0.0.1:8001 and sign in as `gold`. If you get a symbol error, set `SYMBOL` in the script to the name shown in MT5 Market Watch.
+## Run locally
 
-## Connect the Vercel site
-
-1. Keep the server running.
-2. Run `cloudflared tunnel --url http://127.0.0.1:8001`
-3. Put the tunnel address in `vercel.json` in place of `YOUR-TUNNEL`, and commit.
-
-The quick tunnel address changes each time it restarts. This Vercel connection has not been tested. The tunnel address can also be opened directly.
-
-## Strategy
-
-- **Bullish FVG:** the third candle's low is above the first candle's high.
-- **Bearish FVG:** the third candle's high is below the first candle's low.
-- **Entry:** first return to the gap, on completed 5-minute candles.
-- **Stop:** beyond the far side of the gap (default $1).
-- **Target:** a multiple of the risk (default 2).
-- **Timeframes:** 5, 15 and 30 minutes, 1 and 4 hours.
-
-Partly filled gaps are shown but not traded. The 9-bar average filter is off by default.
+Download the repository and open `index.html` in a browser.
 
 ## Limitations
 
-- The autotrader makes **practice trades only** and sends no orders.
-- Practice trades are lost when the page is refreshed. Drawn zones stay in the browser.
+- Practice trades are lost when the page is refreshed.
 - Results ignore spread, fees and slippage.
-- **LIVE** means data is coming from MT5. **NOT LIVE** means do not rely on the prices.
-- The home chart does not show the bot's FVGs.
+- Alerts work only while the page is open.
+- Past practice results do not predict future results.
 
 ## Safety
 
-- Never commit passwords or MT5 login details.
+- Never commit passwords or broker login details.
 - Vantage appears on the Reserve Bank of India's Alert List of unauthorised forex platforms. Check your legal position before any real trading.
 - This is not financial advice.
