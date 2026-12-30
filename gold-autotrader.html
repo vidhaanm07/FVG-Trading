@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gold FVG autotrader</title>
-<meta name="claude:search" content="A paper-trading prototype for automated gold (XAUUSD) trading. It finds fair value gaps on 5 minute to 4 hour candles; set buffer and reward ratio, run a simulated price feed or replay a CSV, and watch the bot open and close practice trades on a chart.">
+<meta name="claude:search" content="A paper-trading prototype for gold. It shows a Vantage XAUUSD graph from TradingView and runs a practice bot on live PAXG/USDT prices from Binance, marking fair value gaps and simulated trades on its own chart.">
 <style>
 :root{color-scheme:light;--bg:#f3f5f4;--panel:#fff;--ink:#14231f;--mute:#5d6d68;--line:#d5ddda;--gold:#9a7200;--up:#087a55;--down:#b3372f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1d1a;--panel:#142925;--ink:#e8efec;--mute:#93a8a1;--line:#27423c;--gold:#e3b94f;--up:#4fd1a1;--down:#ff8a7e}}
@@ -26,7 +26,11 @@ table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;
 <p><a href="index.html">Full live chart</a></p>
 <h1>Gold FVG autotrader</h1>
 <p>Practice mode. No real orders are sent.</p>
-<p id="mode" class="box" style="font-weight:700">NOT LIVE: these are simulated prices. For real prices, run autotrader_server.py and open http://127.0.0.1:8001</p>
+<h2>Vantage XAUUSD graph (for viewing)</h2>
+<div id="tv" style="height:460px"></div>
+<h2>Bot chart (PAXG/USDT from Binance)</h2>
+<p>PAXG is a gold-backed token, so its price and gaps differ from Vantage.</p>
+<p id="mode" class="box" style="font-weight:700">Connecting. Prices shown until then are simulated.</p>
 <div id="price"></div>
 <div id="alert" class="box" role="alert" hidden></div>
 <p id="status" aria-live="polite"></p>
@@ -55,16 +59,16 @@ const $=id=>document.getElementById(id),num=id=>Math.max(+$(id).value||0,+$(id).
 let forming=null,live=false,quote=0,file=null,feed,i,bars,tfb,gaps,pos,trades,timer=null,last=3556;
 const BASE=Math.floor(Date.now()/86400000)*86400-607200;
 let vz=1,voff=0,pts=new Map(),pinch=null,count=80,end=null,geo=null,mouse=null,drag=null,drawing=false,sel=-1,zones=[];
-try{zones=JSON.parse(localStorage.getItem('goldZones'))||[]}catch(e){}
-const save=()=>{try{localStorage.setItem('goldZones',JSON.stringify(zones))}catch(e){}};
-const dayOf=t=>new Date((t+7200)*1000).toISOString().slice(0,10);
+try{zones=JSON.parse(localStorage.getItem('paxgZones'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('paxgZones',JSON.stringify(zones))}catch(e){}};
+const dayOf=t=>new Date((t+19800)*1000).toISOString().slice(0,10);
 function sim(n){const o=last;let h=o,l=o;for(let k=0;k<10;k++){last+=(Math.random()-.5)*1.6;h=Math.max(h,last);l=Math.min(l,last)}return{t:BASE+n*300,o,h,l,c:last}}
 const pl=(p,x)=>(x-p.entry)*p.dir*p.lot*100;
 const total=()=>trades.reduce((a,t)=>a+t.pl,0);
 const ma=(k,a=tfb)=>k<8?null:a.slice(k-8,k+1).reduce((t,b)=>t+b.c,0)/9;
 function series(){
   if(!live||!forming)return tfb;
-  const n=+$('tf').value,key=Math.floor((forming.t+7200)/(n*300)),a=tfb.slice(),c=a[a.length-1];
+  const n=+$('tf').value,key=Math.floor(forming.t/(n*300)),a=tfb.slice(),c=a[a.length-1];
   if(c&&c.key===key)a[a.length-1]={...c,h:Math.max(c.h,forming.h),l:Math.min(c.l,forming.l),c:forming.c};
   else a.push({...forming,key});
   return a;
@@ -108,12 +112,12 @@ function add(b,trade){
     return (d>0?z.rem>z.bot:z.rem<z.top)&&age<=200;
   });
   bars.push(b);
-  const n=+$('tf').value,key=Math.floor((b.t+7200)/(n*300));
+  const n=+$('tf').value,key=Math.floor(b.t/(n*300));
   let cur=tfb[tfb.length-1];
   if(cur&&cur.key!==key&&!cur.done){cur.done=true;scan()}
   if(!cur||cur.key!==key){tfb.push({...b,key,done:false});cur=tfb[tfb.length-1]}
   else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c}
-  if((b.t+7200+300)%(n*300)===0){cur.done=true;scan()}
+  if((b.t+300)%(n*300)===0){cur.done=true;scan()}
 }
 function stop(msg){clearInterval(timer);timer=null;$('run').textContent='Start bot';$('status').textContent=msg||'Bot is stopped.'}
 function reset(){
@@ -129,7 +133,7 @@ function tick(){
   if(total()+(pos?pl(pos,bars[bars.length-1].c):0)<=-num('max')){if(pos)close(bars[bars.length-1].c,'Loss limit');stop('Stopped: loss limit reached.')}
   draw();
 }
-const when=t=>new Date((t+7200)*1000).toISOString().slice(5,16).replace('T',' ');
+const when=t=>new Date((t+19800)*1000).toISOString().slice(5,16).replace('T',' ');
 const live_ok=z=>{
   if(live&&quote){
     z.rem=z.dir>0?Math.min(z.rem,quote):Math.max(z.rem,quote);
@@ -248,22 +252,42 @@ $('file').onchange=async e=>{
   file=v;reset();$('fileMsg').textContent=`Loaded ${v.length} candles. The first ${Math.min(100,v.length)} are used to warm up.`;
 };
 reset();
+const API='https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=5m';
+const bar=k=>({t:k[0]/1000,o:+k[1],h:+k[2],l:+k[3],c:+k[4]});
+async function klines(q){const r=await fetch(API+q,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;return r.json()}
 async function poll(){
   try{
-    const res=await fetch('/candles?n='+(live?50:5000));
-    if(!res.ok)throw 0;
-    const d=await res.json();
-    quote=d.price;forming=d.forming;
-    if(!live){live=true;file=d.candles;const on=timer;reset();if(on)$('run').click();$('file').disabled=true}
-    else for(const b of d.candles)if(b.t>file[file.length-1].t){
-      file.push(b);add(b,!!timer);
-      if(timer&&total()<=-num('max'))stop('Stopped: loss limit reached.');
+    if(!live){
+      let all=[],q='&limit=1000';
+      for(let p=0;p<5;p++){const k=await klines(q);if(!k.length)break;all=k.concat(all);q='&limit=1000&endTime='+(k[0][0]-1)}
+      forming=bar(all.pop());quote=forming.c;live=true;file=all.map(bar);
+      const on=timer;reset();if(on)$('run').click();$('file').disabled=true;
+    }else{
+      const k=(await klines('&limit=1000&startTime='+(file[file.length-1].t+300)*1000)).map(bar);
+      if(!k.length)throw 0;
+      forming=k.pop();quote=forming.c;
+      for(const b of k){
+        file.push(b);add(b,!!timer);
+        if(timer&&total()<=-num('max'))stop('Stopped: loss limit reached.');
+      }
     }
-    $('fileMsg').textContent=d.sample?'SAMPLE DATA from the server, not real prices.':d.age>30?'No new price for 30 seconds. Market closed or MT5 disconnected.':`LIVE from your MT5. Updated ${new Date().toLocaleTimeString()}. Chart times are MT5 server time.`;
-    if(!d.sample&&d.age<=30)$('mode').textContent='LIVE';else $('mode').textContent='NOT LIVE';
+    $('mode').textContent='LIVE: PAXG/USDT from Binance';
+    $('fileMsg').textContent=`Updated ${new Date().toLocaleTimeString()}. Bot chart times are India time.`;
     draw();
-  }catch(e){$('mode').textContent='NOT LIVE';if(live)$('fileMsg').textContent='Connection lost. Figures shown are old.'}
-  setTimeout(poll,1000);
+  }catch(e){$('mode').textContent=live?'NOT LIVE: connection lost, figures are old.':'NOT LIVE: cannot reach Binance, these prices are simulated.'}
+  setTimeout(poll,2000);
 }
-if(location.protocol.startsWith('http'))poll();
+poll();
+const INT={1:'5',3:'15',6:'30',12:'60',48:'240'};
+function vantage(){
+  const box=$('tv'),s=document.createElement('script'),w=document.createElement('div');
+  box.innerHTML='';box.className='tradingview-widget-container';
+  w.className='tradingview-widget-container__widget';w.style.height='100%';
+  s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
+  s.textContent=JSON.stringify({autosize:true,symbol:'VANTAGE:XAUUSD',interval:INT[$('tf').value],timezone:'Asia/Kolkata',theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',style:'1',locale:'en',studies:['STD;SMA'],hide_side_toolbar:false,withdateranges:true});
+  s.onerror=()=>box.textContent='The Vantage graph could not load. Check your connection or ad blocker.';
+  box.append(w,s);
+}
+$('tf').addEventListener('change',vantage);
+vantage();
 </script></body></html>
