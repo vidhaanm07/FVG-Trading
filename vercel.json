@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/candles", "destination": "https://YOUR-TUNNEL.trycloudflare.com/candles" }
+  ]
+}
