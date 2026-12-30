@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;
 <div id="price"></div>
 <div class="box"><div class="grid"><label>Timeframe<select id="tf"><option value="1" selected>5 min</option><option value="3">15 min</option><option value="6">30 min</option><option value="12">1 hour</option><option value="48">4 hours</option></select></label><label>Candles shown<select id="zoom"><option>40</option><option>80</option><option selected>150</option></select></label><label>Go to date<input id="day" type="date"></label></div>
 <button id="now">Latest</button><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="full">Full screen</button><button id="drawz" aria-pressed="false">Draw zone</button><button id="undo">Delete selected zone</button>
-<p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas></div>
+<p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas><p>Green: buy gaps. Red: sell gaps. * means partly filled. ↑ or ↓ means the level is outside the view. Line: 9-bar average.</p></div>
 <div id="alert" class="box" role="alert" hidden></div>
 <p id="status" aria-live="polite"></p>
 <button class="main" id="run">Start bot</button><button id="reset">Reset</button><button id="test">Test alert</button>
@@ -142,12 +142,12 @@ function draw(){
   if(pos)plan=pos;else if(z0){const e=z0.dir>0?z0.top:z0.bot,sl=z0.dir>0?z0.bot-num('buf'):z0.top+num('buf');plan={entry:e,sl,tp:e+(e-sl)*num('rr')}}
   const N=count,all=series(),last=end===null?all.length:Math.min(end,all.length),from=Math.max(0,last-N),v=all.slice(from,last),x0=0;let lo=Math.min(...v.map(b=>b.l),...(plan&&end===null?[plan.sl,plan.tp]:[]))-1,hi=Math.max(...v.map(b=>b.h),...(plan&&end===null?[plan.sl,plan.tp]:[]))+1;
   const half=(hi-lo)/2*vz,mid=(hi+lo)/2+voff;lo=mid-half;hi=mid+half;
-  const step=(w-55)/N,X=k=>(k-from+.5)*step,Y=p=>h-22-(p-lo)/(hi-lo)*(h-30);
+  const lw=w>600?140:0,step=(w-55-lw)/N,X=k=>(k-from+.5)*step,Y=p=>h-22-(p-lo)/(hi-lo)*(h-30);
   geo={lo,hi,step,h,w};
   const vis=shown.filter(z=>z.k<last);
   x.save();x.beginPath();x.rect(0,0,w-55,h-20);x.clip();
   zones.forEach((z,n)=>{x.fillStyle=x.strokeStyle='#8e24aa';x.globalAlpha=.16;x.fillRect(0,Y(z.hi),w-55,Y(z.lo)-Y(z.hi));x.globalAlpha=1;x.lineWidth=n===sel?3:1;x.strokeRect(1,Y(z.hi),w-57,Y(z.lo)-Y(z.hi))});x.lineWidth=1;
-  vis.forEach(z=>{x.globalAlpha=.22;x.fillStyle=col(z.dir>0?'--up':'--down');const s=Math.max(0,X(z.k)),hiZ=z.dir>0?z.rem:z.top,loZ=z.dir>0?z.bot:z.rem;x.fillRect(s,Y(hiZ),w-55-s,Math.max(1,Y(loZ)-Y(hiZ)))});
+  vis.forEach(z=>{const c=col(z.dir>0?'--up':'--down'),l=Math.max(0,X(z.k)),hiZ=z.dir>0?z.rem:z.top,loZ=z.dir>0?z.bot:z.rem,t=Y(hiZ),ht=Math.max(1,Y(loZ)-t);x.fillStyle=c;x.globalAlpha=.1;x.fillRect(l,t,w-55-l,ht);x.globalAlpha=.55;x.fillRect(l,Y(z.dir>0?z.top:z.bot),w-55-l,1)});
   x.globalAlpha=1;
   x.font='11px system-ui';
   v.forEach((b,j)=>{const k=from+j;x.fillStyle=x.strokeStyle=col(b.c>=b.o?'--up':'--down');x.beginPath();x.moveTo(X(k),Y(b.h));x.lineTo(X(k),Y(b.l));x.stroke();x.fillRect(X(k)-step*.3,Y(Math.max(b.o,b.c)),step*.6,Math.max(1,Math.abs(Y(b.o)-Y(b.c))))});
@@ -157,19 +157,18 @@ function draw(){
   x.restore();
   for(let k=0;k<=6;k++){const p=lo+(hi-lo)*k/6;x.globalAlpha=.15;x.fillStyle=col('--ink');x.fillRect(0,Y(p),w-55,1);x.globalAlpha=1;x.fillStyle=col('--mute');x.fillText(p.toFixed(2),w-50,Math.min(h-18,Math.max(10,Y(p)+4)))}
   x.fillStyle=col('--mute');const every=Math.ceil(80/step);v.forEach((b,j)=>{if(j%every===0)x.fillText(when(b.t).slice(-5),X(from+j)-14,h-6)});
-  let used=[];
-  [...vis].reverse().forEach(z=>{
-    let y=(Y(z.top)+Y(z.bot))/2+4;
-    const off=y<10?'above: ':y>h-20?'below: ':'';y=Math.min(h-24,Math.max(12,y));
-    const move=y>h/2?-13:13;while(used.some(u=>Math.abs(u-y)<13))y+=move;
-    used.push(y);
-    const text=`${off}${z.dir>0?'Bull':'Bear'} ${(z.dir>0?z.bot:z.rem).toFixed(2)} to ${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' (partly filled)':''}`,tw=x.measureText(text).width,left=Math.max(2,Math.min(X(z.k),w-60-tw));
-    x.fillStyle=col('--panel');x.fillRect(left-2,y-10,tw+4,13);
-    x.fillStyle=col(z.dir>0?'--up':'--down');x.fillText(text,left,y);
+  if(plan&&end===null)[[plan.entry,'--gold'],[plan.sl,'--down'],[plan.tp,'--up']].forEach(([p,k])=>{
+    x.strokeStyle=col(k);x.globalAlpha=.7;x.setLineDash([6,4]);x.beginPath();x.moveTo(0,Y(p));x.lineTo(w-55,Y(p));x.stroke();x.setLineDash([]);x.globalAlpha=1;
   });
-  if(plan&&end===null)[[pos?'Entry':'Planned entry',plan.entry,'--gold'],[pos?'Stop':'Planned stop',plan.sl,'--down'],[pos?'Target':'Planned target',plan.tp,'--up']].forEach(([n,p,k])=>{
-    x.strokeStyle=x.fillStyle=col(k);x.setLineDash([6,4]);x.beginPath();x.moveTo(0,Y(p));x.lineTo(w-55,Y(p));x.stroke();x.setLineDash([]);x.fillText(`${n} ${p.toFixed(2)}`,w-190,Y(p)-3);
-  });
+  const tags=vis.map(z=>({p:(z.dir>0?z.rem+z.bot:z.top+z.rem)/2,k:z.dir>0?'--up':'--down',text:`${z.dir>0?'Buy':'Sell'} ${(z.dir>0?z.bot:z.rem).toFixed(2)}-${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`}));
+  if(plan&&end===null)[[pos?'Entry':'Plan entry',plan.entry,'--gold'],[pos?'Stop':'Plan stop',plan.sl,'--down'],[pos?'Target':'Plan target',plan.tp,'--up']].forEach(([n,p,k])=>tags.push({p,k,text:`${n} ${p.toFixed(2)}`}));
+  tags.forEach(t=>{const y=Y(t.p);t.off=y<8?'↑ ':y>h-24?'↓ ':'';t.y=Math.min(h-26,Math.max(10,y+4))});
+  tags.sort((a,b)=>a.y-b.y);
+  const gapY=Math.min(13,(h-36)/Math.max(1,tags.length-1));
+  tags.forEach((t,n)=>{if(n)t.y=Math.max(t.y,tags[n-1].y+gapY)});
+  for(let n=tags.length-1,top=h-26;n>=0;n--){tags[n].y=Math.min(tags[n].y,top);top=tags[n].y-gapY}
+  tags.forEach(t=>{const text=t.off+t.text,tw=x.measureText(text).width,left=w-61-tw;
+    x.fillStyle=col('--panel');x.globalAlpha=.85;x.fillRect(left-3,t.y-10,tw+6,12);x.globalAlpha=1;x.fillStyle=col(t.k);x.fillText(text,left,t.y)});
   if(end===null){const y=Y(price);x.strokeStyle=x.fillStyle=col('--gold');x.setLineDash([2,3]);x.beginPath();x.moveTo(0,y);x.lineTo(w-55,y);x.stroke();x.setLineDash([]);x.fillRect(w-55,y-8,55,16);x.fillStyle=col('--panel');x.fillText(price.toFixed(2),w-50,y+4)}
   if(mouse){const p=lo+(h-22-mouse.y)/(h-30)*(hi-lo),b=all[from+Math.floor(mouse.x/step)];
     x.strokeStyle=col('--mute');x.setLineDash([3,3]);x.beginPath();x.moveTo(0,mouse.y);x.lineTo(w-55,mouse.y);x.moveTo(mouse.x,0);x.lineTo(mouse.x,h-20);x.stroke();x.setLineDash([]);
