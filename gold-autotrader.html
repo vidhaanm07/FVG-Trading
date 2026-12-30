@@ -2,19 +2,19 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gold FVG autotrader</title>
-<meta name="claude:search" content="A paper-trading prototype for gold. It shows a Vantage XAUUSD graph from TradingView and runs a practice bot on live PAXG/USDT prices from Binance, marking fair value gaps and simulated trades on its own chart.">
+<meta name="claude:search" content="A paper-trading prototype for gold. It draws a live XAUUSD chart from Deriv, marks fair value gaps and runs simulated trades.">
 <style>
-:root{color-scheme:light;--bg:#f3f5f4;--panel:#fff;--ink:#14231f;--mute:#5d6d68;--line:#d5ddda;--gold:#9a7200;--up:#087a55;--down:#b3372f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1d1a;--panel:#142925;--ink:#e8efec;--mute:#93a8a1;--line:#27423c;--gold:#e3b94f;--up:#4fd1a1;--down:#ff8a7e}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1d1a;--panel:#142925;--ink:#e8efec;--mute:#93a8a1;--line:#27423c;--gold:#e3b94f;--up:#4fd1a1;--down:#ff8a7e}
+:root{color-scheme:light;--bg:#f3f5f4;--panel:#fff;--ink:#14231f;--mute:#5d6d68;--line:#d5ddda;--gold:#9a7200;--up:#089981;--down:#f23645;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1d1a;--panel:#142925;--ink:#e8efec;--mute:#93a8a1;--line:#27423c;--gold:#e3b94f;--up:#089981;--down:#f23645}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1d1a;--panel:#142925;--ink:#e8efec;--mute:#93a8a1;--line:#27423c;--gold:#e3b94f;--up:#089981;--down:#f23645}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:960px;margin:auto;padding:16px}
+main{max-width:1500px;margin:auto;padding:16px}
 h1{font-size:1.1rem;margin:0}h2{font-size:1rem;margin:20px 0 8px}
 p{color:var(--mute);margin:4px 0}
-#price{font:600 clamp(2.6rem,10vw,4.5rem)/1.1 Georgia,serif;color:var(--gold);margin:12px 0 0}
+#price{font:600 2.4rem/1.1 system-ui,sans-serif;color:var(--gold);margin:12px 0 0}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
-canvas{touch-action:none;cursor:crosshair;width:100%;height:420px;display:block}
+canvas{touch-action:none;cursor:crosshair;width:100%;height:clamp(420px,75vh,1000px);display:block;margin-top:8px}.box:fullscreen{overflow:auto}.box:fullscreen canvas{height:78vh}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 label{display:block;color:var(--mute);font-size:.85rem}
 input,select{width:100%;padding:7px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;font:inherit}
@@ -23,26 +23,22 @@ button.main{background:var(--gold);color:var(--panel);font-weight:600}
 table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;padding:6px;border-bottom:1px solid var(--line)}
 .up{color:var(--up)}.down{color:var(--down)}
 </style></head><body><main>
-<p><a href="index.html">Full live chart</a></p>
+
 <h1>Gold FVG autotrader</h1>
-<p>Practice mode. No real orders are sent.</p>
-<h2>Vantage XAUUSD graph (for viewing)</h2>
-<div id="tv" style="height:460px"></div>
-<h2>Bot chart (PAXG/USDT from Binance)</h2>
-<p>PAXG is a gold-backed token, so its price and gaps differ from Vantage.</p>
-<p id="mode" class="box" style="font-weight:700">Connecting. Prices shown until then are simulated.</p>
+<p><a href="index.html">Vantage chart (different prices)</a></p>
+<p>Practice mode. No real orders are sent. XAUUSD prices from Deriv, times in India time.</p>
+<p id="mode" class="box" style="font-weight:700">Connecting to Deriv.</p>
 <div id="price"></div>
+<div class="box"><div class="grid"><label>Timeframe<select id="tf"><option value="1" selected>5 min</option><option value="3">15 min</option><option value="6">30 min</option><option value="12">1 hour</option><option value="48">4 hours</option></select></label><label>Candles shown<select id="zoom"><option>40</option><option>80</option><option selected>150</option></select></label><label>Go to date<input id="day" type="date"></label></div>
+<button id="now">Latest</button><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="full">Full screen</button><button id="drawz" aria-pressed="false">Draw zone</button><button id="undo">Delete selected zone</button>
+<p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas></div>
 <div id="alert" class="box" role="alert" hidden></div>
 <p id="status" aria-live="polite"></p>
-<div class="box"><div class="grid"><label>Go to date<input id="day" type="date"></label></div>
-<button id="now">Latest</button><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="drawz" aria-pressed="false">Draw zone</button><button id="undo">Delete selected zone</button>
-<p id="count"></p><p id="info">Drag to scroll. Pinch up and down, or drag the price scale, to change the price range. Double-click resets it. Drag a purple zone to move it, or its edge to resize it.</p><label>Candles shown<select id="zoom"><option>40</option><option selected>80</option><option>150</option></select></label><canvas id="c"></canvas><p>Candles of the chosen timeframe. Green boxes: bullish gaps. Red boxes: bearish gaps. Line: 9-bar average.</p></div>
 <button class="main" id="run">Start bot</button><button id="reset">Reset</button><button id="test">Test alert</button>
 <h2>Unfilled gaps</h2>
 <div class="box" style="overflow-x:auto"><table><thead><tr><th>Type</th><th>Low ($)</th><th>High ($)</th><th>Size ($)</th><th>Formed</th></tr></thead><tbody id="zones"></tbody></table></div>
 <h2>Trading rules</h2>
 <div class="box grid">
-<label>Gap timeframe<select id="tf"><option value="1" selected>5 min</option><option value="3">15 min</option><option value="6">30 min</option><option value="12">1 hour</option><option value="48">4 hours</option></select></label>
 <label>Smallest gap ($)<input id="gap" type="number" value="0.1" min="0.01" step="0.1"></label>
 <label>Stop beyond gap ($)<input id="buf" type="number" value="1" min="0.1" step="0.1"></label>
 <label>Target (times risk)<input id="rr" type="number" value="2" min="0.5" step="0.5"></label>
@@ -50,8 +46,6 @@ table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;
 <label>Stop after total loss ($)<input id="max" type="number" value="30" min="1"></label>
 <label>Follow 9-bar average<select id="ma"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
 </div>
-<h2>Your price data</h2>
-<div class="box"><label>5-minute CSV with time, open, high, low, close, oldest first<input id="file" type="file" accept=".csv,.txt"></label><p id="fileMsg">No file loaded.</p></div>
 <h2>Results</h2><p id="sum"></p>
 <div class="box" style="overflow-x:auto"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Why</th><th>Profit ($)</th></tr></thead><tbody id="log"></tbody></table></div>
 </main><script>
@@ -59,10 +53,9 @@ const $=id=>document.getElementById(id),num=id=>Math.max(+$(id).value||0,+$(id).
 let forming=null,live=false,quote=0,file=null,feed,i,bars,tfb,gaps,pos,trades,timer=null,last=3556;
 const BASE=Math.floor(Date.now()/86400000)*86400-607200;
 let vz=1,voff=0,pts=new Map(),pinch=null,count=80,end=null,geo=null,mouse=null,drag=null,drawing=false,sel=-1,zones=[];
-try{zones=JSON.parse(localStorage.getItem('paxgZones'))||[]}catch(e){}
-const save=()=>{try{localStorage.setItem('paxgZones',JSON.stringify(zones))}catch(e){}};
+try{zones=JSON.parse(localStorage.getItem('derivZones'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('derivZones',JSON.stringify(zones))}catch(e){}};
 const dayOf=t=>new Date((t+19800)*1000).toISOString().slice(0,10);
-function sim(n){const o=last;let h=o,l=o;for(let k=0;k<10;k++){last+=(Math.random()-.5)*1.6;h=Math.max(h,last);l=Math.min(l,last)}return{t:BASE+n*300,o,h,l,c:last}}
 const pl=(p,x)=>(x-p.entry)*p.dir*p.lot*100;
 const total=()=>trades.reduce((a,t)=>a+t.pl,0);
 const ma=(k,a=tfb)=>k<8?null:a.slice(k-8,k+1).reduce((t,b)=>t+b.c,0)/9;
@@ -122,14 +115,13 @@ function add(b,trade){
 function stop(msg){clearInterval(timer);timer=null;$('run').textContent='Start bot';$('status').textContent=msg||'Bot is stopped.'}
 function reset(){
   stop();bars=[];tfb=[];gaps=[];trades=[];pos=null;i=0;last=3556;
-  feed=file;const warm=live?file.length:file?Math.min(100,file.length):2000;
-  for(;i<warm;i++)add(file?file[i]:sim(i),false);
+  const warm=file?file.length:0;
+  for(;i<warm;i++)add(file[i],false);
   draw();
 }
 function tick(){
-  if(live)return;
-  if(file&&i>=file.length){if(pos)close(bars[bars.length-1].c,'End of file');stop('Reached the end of your file.');return draw()}
-  add(file?file[i]:sim(i),true);i++;
+  if(live||!file)return;
+  add(file[i],true);i++;
   if(total()+(pos?pl(pos,bars[bars.length-1].c):0)<=-num('max')){if(pos)close(bars[bars.length-1].c,'Loss limit');stop('Stopped: loss limit reached.')}
   draw();
 }
@@ -142,9 +134,10 @@ const live_ok=z=>{
   return z.ok&&(z.dir>0?z.rem>z.bot:z.rem<z.top);
 };
 function draw(){
+  if(!bars.length){$('price').textContent='No price yet';return}
   const shown=gaps.filter(live_ok);
   const price=live?quote:bars[bars.length-1].c;$('price').textContent=price.toFixed(2);
-  const c=$('c'),dpr=window.devicePixelRatio||1,w=c.clientWidth,h=420,x=c.getContext('2d');c.width=w*dpr;c.height=h*dpr;x.scale&&x.scale(dpr,dpr);const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim();
+  const c=$('c'),dpr=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight||420,x=c.getContext('2d');c.width=w*dpr;c.height=h*dpr;x.scale&&x.scale(dpr,dpr);const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim();
   const z0=shown.filter(z=>!z.used&&!z.seen).pop();let plan=null;
   if(pos)plan=pos;else if(z0){const e=z0.dir>0?z0.top:z0.bot,sl=z0.dir>0?z0.bot-num('buf'):z0.top+num('buf');plan={entry:e,sl,tp:e+(e-sl)*num('rr')}}
   const N=count,all=series(),last=end===null?all.length:Math.min(end,all.length),from=Math.max(0,last-N),v=all.slice(from,last),x0=0;let lo=Math.min(...v.map(b=>b.l),...(plan&&end===null?[plan.sl,plan.tp]:[]))-1,hi=Math.max(...v.map(b=>b.h),...(plan&&end===null?[plan.sl,plan.tp]:[]))+1;
@@ -177,6 +170,7 @@ function draw(){
   if(plan&&end===null)[[pos?'Entry':'Planned entry',plan.entry,'--gold'],[pos?'Stop':'Planned stop',plan.sl,'--down'],[pos?'Target':'Planned target',plan.tp,'--up']].forEach(([n,p,k])=>{
     x.strokeStyle=x.fillStyle=col(k);x.setLineDash([6,4]);x.beginPath();x.moveTo(0,Y(p));x.lineTo(w-55,Y(p));x.stroke();x.setLineDash([]);x.fillText(`${n} ${p.toFixed(2)}`,w-190,Y(p)-3);
   });
+  if(end===null){const y=Y(price);x.strokeStyle=x.fillStyle=col('--gold');x.setLineDash([2,3]);x.beginPath();x.moveTo(0,y);x.lineTo(w-55,y);x.stroke();x.setLineDash([]);x.fillRect(w-55,y-8,55,16);x.fillStyle=col('--panel');x.fillText(price.toFixed(2),w-50,y+4)}
   if(mouse){const p=lo+(h-22-mouse.y)/(h-30)*(hi-lo),b=all[from+Math.floor(mouse.x/step)];
     x.strokeStyle=col('--mute');x.setLineDash([3,3]);x.beginPath();x.moveTo(0,mouse.y);x.lineTo(w-55,mouse.y);x.moveTo(mouse.x,0);x.lineTo(mouse.x,h-20);x.stroke();x.setLineDash([]);
     if(b)$('info').textContent=`${when(b.t)}  Open ${b.o.toFixed(2)}  High ${b.h.toFixed(2)}  Low ${b.l.toFixed(2)}  Close ${b.c.toFixed(2)}  Cursor ${p.toFixed(2)}`}
@@ -186,7 +180,7 @@ function draw(){
   $('sum').textContent=(pos?`Open ${pos.dir>0?'buy':'sell'} at ${pos.entry.toFixed(2)}, stop ${pos.sl.toFixed(2)}, target ${pos.tp.toFixed(2)}. `:'No open trade. ')+`Closed trades: ${trades.length}, winners: ${trades.filter(t=>t.pl>0).length}, total: ${total().toFixed(2)} $ (before spread and fees).`;
   $('log').innerHTML=trades.slice(-15).reverse().map(t=>`<tr><td>${t.dir>0?'Buy':'Sell'}</td><td>${t.entry.toFixed(2)}</td><td>${t.exit.toFixed(2)}</td><td>${t.why}</td><td class="${t.pl>0?'up':'down'}">${t.pl.toFixed(2)}</td></tr>`).join('')||'<tr><td colspan="5">Start the bot to see trades here.</td></tr>';
 }
-$('run').onclick=()=>{arm();if(timer)return stop();timer=setInterval(tick,250);$('run').textContent='Pause bot';$('status').textContent='Bot is running.'};
+$('run').onclick=()=>{if(!file){$('status').textContent='The bot can start once price data arrives.';return}arm();if(timer)return stop();timer=setInterval(tick,250);$('run').textContent='Pause bot';$('status').textContent='Bot is running.'};
 $('reset').onclick=()=>{$('alert').hidden=true;reset()};
 $('test').onclick=()=>{arm();notify('Test alert. This is not a trade.',2)};
 ['tf','gap','ma'].forEach(id=>$(id).onchange=()=>{const on=timer;end=null;reset();if(on)$('run').click()});
@@ -243,51 +237,37 @@ cv.onpointerup=cv.onpointercancel=e=>{
 };
 cv.onpointerleave=()=>{mouse=null;draw()};
 ['buf','rr'].forEach(id=>$(id).oninput=draw);
-$('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  const rows=(await f.text()).trim().split(/\r?\n/).map(r=>r.split(/[,;\t]/));
-  const at=n=>rows[0].findIndex(s=>s.toLowerCase().includes(n)),k=['time','open','high','low','close'].map(at);
-  const v=k.includes(-1)?[]:rows.slice(1).map(r=>{const s=r[k[0]],t=/^\d+$/.test(s)?+s:Date.parse(s)/1000;return{t,o:+r[k[1]],h:+r[k[2]],l:+r[k[3]],c:+r[k[4]]}}).filter(b=>Object.values(b).every(Number.isFinite));
-  if(v.length<10){$('fileMsg').textContent='Could not read the file. Check the column headings and time format.';return}
-  file=v;reset();$('fileMsg').textContent=`Loaded ${v.length} candles. The first ${Math.min(100,v.length)} are used to warm up.`;
-};
 reset();
-const API='https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=5m';
-const bar=k=>({t:k[0]/1000,o:+k[1],h:+k[2],l:+k[3],c:+k[4]});
-async function klines(q){const r=await fetch(API+q,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;return r.json()}
-async function poll(){
-  try{
-    if(!live){
-      let all=[],q='&limit=1000';
-      for(let p=0;p<5;p++){const k=await klines(q);if(!k.length)break;all=k.concat(all);q='&limit=1000&endTime='+(k[0][0]-1)}
-      forming=bar(all.pop());quote=forming.c;live=true;file=all.map(bar);
-      const on=timer;reset();if(on)$('run').click();$('file').disabled=true;
-    }else{
-      const k=(await klines('&limit=1000&startTime='+(file[file.length-1].t+300)*1000)).map(bar);
-      if(!k.length)throw 0;
-      forming=k.pop();quote=forming.c;
-      for(const b of k){
-        file.push(b);add(b,!!timer);
-        if(timer&&total()<=-num('max'))stop('Stopped: loss limit reached.');
-      }
-    }
-    $('mode').textContent='LIVE: PAXG/USDT from Binance';
-    $('fileMsg').textContent=`Updated ${new Date().toLocaleTimeString()}. Bot chart times are India time.`;
-    draw();
-  }catch(e){$('mode').textContent=live?'NOT LIVE: connection lost, figures are old.':'NOT LIVE: cannot reach Binance, these prices are simulated.'}
-  setTimeout(poll,2000);
+let ws=null,heard=0;
+const bar=(k,t)=>({t:+t,o:+k.open,h:+k.high,l:+k.low,c:+k.close});
+function push(x){file.push(x);add(x,!!timer);if(timer&&total()<=-num('max'))stop('Stopped: loss limit reached.')}
+function connect(){
+  ws=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');heard=Date.now();
+  ws.onopen=()=>ws.send(JSON.stringify({ticks_history:'frxXAUUSD',end:'latest',count:5000,style:'candles',granularity:300,adjust_start_time:1,subscribe:1}));
+  ws.onmessage=e=>{
+    const d=JSON.parse(e.data);
+    if(d.error){$('mode').textContent='NOT LIVE: '+d.error.message;return}
+    if(d.candles){
+      const all=d.candles.map(k=>bar(k,k.epoch)),cur=all.pop();
+      forming=cur;quote=cur.c;
+      if(!live){live=true;file=all;const on=timer;reset();if(on)$('run').click()}
+      else for(const x of all)if(x.t>file[file.length-1].t)push(x);
+    }else if(d.ohlc&&live){
+      const x=bar(d.ohlc,d.ohlc.open_time);
+      if(x.t<forming.t)return;
+      if(x.t>forming.t&&forming.t>file[file.length-1].t)push(forming);
+      forming=x;quote=x.c;
+    }else return;
+    heard=Date.now();$('mode').textContent='LIVE: XAUUSD from Deriv';draw();
+  };
+  ws.onclose=()=>{$('mode').textContent=live?'NOT LIVE: reconnecting, prices are old.':'NOT LIVE: cannot reach Deriv. Retrying.';setTimeout(connect,3000)};
 }
-poll();
-const INT={1:'5',3:'15',6:'30',12:'60',48:'240'};
-function vantage(){
-  const box=$('tv'),s=document.createElement('script'),w=document.createElement('div');
-  box.innerHTML='';box.className='tradingview-widget-container';
-  w.className='tradingview-widget-container__widget';w.style.height='100%';
-  s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
-  s.textContent=JSON.stringify({autosize:true,symbol:'VANTAGE:XAUUSD',interval:INT[$('tf').value],timezone:'Asia/Kolkata',theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',style:'1',locale:'en',studies:['STD;SMA'],hide_side_toolbar:false,withdateranges:true});
-  s.onerror=()=>box.textContent='The Vantage graph could not load. Check your connection or ad blocker.';
-  box.append(w,s);
-}
-$('tf').addEventListener('change',vantage);
-vantage();
+setInterval(()=>{
+  if(!ws||ws.readyState!==1)return;
+  ws.send('{"ping":1}');
+  if(Date.now()-heard>60000){$('mode').textContent='NOT LIVE: no new price. The market may be closed.';if(Date.now()-heard>180000)ws.close()}
+},15000);
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('c').parentElement.requestFullscreen();
+window.addEventListener('resize',draw);document.addEventListener('fullscreenchange',draw);
+connect();
 </script></body></html>
