@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;
 <div id="price"></div>
 <div class="box"><div class="grid"><label>Timeframe<select id="tf"><option value="1" selected>5 min</option><option value="3">15 min</option><option value="6">30 min</option><option value="12">1 hour</option><option value="48">4 hours</option></select></label><label>Candles shown<select id="zoom"><option>40</option><option>80</option><option selected>150</option></select></label><label>Go to date<input id="day" type="date"></label></div>
 <button id="now">Latest</button><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="full">Full screen</button><button id="drawz" aria-pressed="false">Draw zone</button><button id="undo">Delete selected zone</button>
-<p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas><p>Green: buy gaps. Red: sell gaps. * means partly filled. ↑ or ↓ means the level is outside the view. Line: 9-bar average.</p></div>
+<p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas><p>Green: buy gaps. Red: sell gaps. The chart shows the 3 nearest of each; the table lists all. * means partly filled. ↑ or ↓ means the level is outside the view. Line: 9-bar average.</p></div>
 <div id="alert" class="box" role="alert" hidden></div>
 <p id="status" aria-live="polite"></p>
 <button class="main" id="run">Start bot</button><button id="reset">Reset</button><button id="test">Test alert</button>
@@ -144,10 +144,11 @@ function draw(){
   const half=(hi-lo)/2*vz,mid=(hi+lo)/2+voff;lo=mid-half;hi=mid+half;
   const lw=w>600?140:0,step=(w-55-lw)/N,X=k=>(k-from+.5)*step,Y=p=>h-22-(p-lo)/(hi-lo)*(h-30);
   geo={lo,hi,step,h,w};
-  const vis=shown.filter(z=>z.k<last);
+  const ref=end===null?price:all[last-1].c,dist=z=>Math.abs((z.top+z.bot)/2-ref);
+  const vis=[1,-1].flatMap(d=>shown.filter(z=>z.k<last&&z.dir===d).sort((a,b)=>dist(a)-dist(b)).slice(0,3));
   x.save();x.beginPath();x.rect(0,0,w-55,h-20);x.clip();
   zones.forEach((z,n)=>{x.fillStyle=x.strokeStyle='#8e24aa';x.globalAlpha=.16;x.fillRect(0,Y(z.hi),w-55,Y(z.lo)-Y(z.hi));x.globalAlpha=1;x.lineWidth=n===sel?3:1;x.strokeRect(1,Y(z.hi),w-57,Y(z.lo)-Y(z.hi))});x.lineWidth=1;
-  vis.forEach(z=>{const c=col(z.dir>0?'--up':'--down'),l=Math.max(0,X(z.k)),hiZ=z.dir>0?z.rem:z.top,loZ=z.dir>0?z.bot:z.rem,t=Y(hiZ),ht=Math.max(1,Y(loZ)-t);x.fillStyle=c;x.globalAlpha=.1;x.fillRect(l,t,w-55-l,ht);x.globalAlpha=.55;x.fillRect(l,Y(z.dir>0?z.top:z.bot),w-55-l,1)});
+  vis.forEach(z=>{const c=col(z.dir>0?'--up':'--down'),l=Math.max(0,X(z.k)),t=Y(z.dir>0?z.rem:z.top),ht=Math.max(2,Y(z.dir>0?z.bot:z.rem)-t);x.fillStyle=x.strokeStyle=c;x.globalAlpha=.08;x.fillRect(l,t,w-55-l,ht);x.globalAlpha=.4;x.strokeRect(l+.5,t+.5,w-55-l,ht)});
   x.globalAlpha=1;
   x.font='11px system-ui';
   v.forEach((b,j)=>{const k=from+j;x.fillStyle=x.strokeStyle=col(b.c>=b.o?'--up':'--down');x.beginPath();x.moveTo(X(k),Y(b.h));x.lineTo(X(k),Y(b.l));x.stroke();x.fillRect(X(k)-step*.3,Y(Math.max(b.o,b.c)),step*.6,Math.max(1,Math.abs(Y(b.o)-Y(b.c))))});
@@ -160,7 +161,7 @@ function draw(){
   if(plan&&end===null)[[plan.entry,'--gold'],[plan.sl,'--down'],[plan.tp,'--up']].forEach(([p,k])=>{
     x.strokeStyle=col(k);x.globalAlpha=.7;x.setLineDash([6,4]);x.beginPath();x.moveTo(0,Y(p));x.lineTo(w-55,Y(p));x.stroke();x.setLineDash([]);x.globalAlpha=1;
   });
-  const tags=vis.map(z=>({p:(z.dir>0?z.rem+z.bot:z.top+z.rem)/2,k:z.dir>0?'--up':'--down',text:`${z.dir>0?'Buy':'Sell'} ${(z.dir>0?z.bot:z.rem).toFixed(2)}-${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`}));
+  const tags=vis.filter(z=>{const m=(z.top+z.bot)/2;return m>lo&&m<hi}).map(z=>({p:(z.dir>0?z.rem+z.bot:z.top+z.rem)/2,k:z.dir>0?'--up':'--down',text:`${(z.dir>0?z.bot:z.rem).toFixed(2)}–${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`}));
   if(plan&&end===null)[[pos?'Entry':'Plan entry',plan.entry,'--gold'],[pos?'Stop':'Plan stop',plan.sl,'--down'],[pos?'Target':'Plan target',plan.tp,'--up']].forEach(([n,p,k])=>tags.push({p,k,text:`${n} ${p.toFixed(2)}`}));
   tags.forEach(t=>{const y=Y(t.p);t.off=y<8?'↑ ':y>h-24?'↓ ':'';t.y=Math.min(h-26,Math.max(10,y+4))});
   tags.sort((a,b)=>a.y-b.y);
