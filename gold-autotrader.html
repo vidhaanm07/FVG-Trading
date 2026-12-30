@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;
 <div id="price"></div>
 <div class="box"><div class="grid"><label>Timeframe<select id="tf"><option value="1" selected>5 min</option><option value="3">15 min</option><option value="6">30 min</option><option value="12">1 hour</option><option value="48">4 hours</option></select></label><label>Candles shown<select id="zoom"><option>40</option><option>80</option><option selected>150</option></select></label><label>Go to date<input id="day" type="date"></label></div>
 <button id="now">Latest</button><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="full">Full screen</button><button id="drawz" aria-pressed="false">Draw zone</button><button id="undo">Delete selected zone</button>
-<p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas><p>Green: buy gaps. Red: sell gaps. The chart shows the 3 nearest of each; the table lists all. * means partly filled. ↑ or ↓ means the level is outside the view. Line: 9-bar average.</p></div>
+<p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas><p>Green: buy gaps. Red: sell gaps. Gaps outside the view are listed in the Above and Below boxes. * means partly filled. ↑ or ↓ on a plan line means it is outside the view. Line: 9-bar average.</p></div>
 <div id="alert" class="box" role="alert" hidden></div>
 <p id="status" aria-live="polite"></p>
 <button class="main" id="run">Start bot</button><button id="reset">Reset</button><button id="test">Test alert</button>
@@ -144,8 +144,7 @@ function draw(){
   const half=(hi-lo)/2*vz,mid=(hi+lo)/2+voff;lo=mid-half;hi=mid+half;
   const lw=w>600?140:0,step=(w-55-lw)/N,X=k=>(k-from+.5)*step,Y=p=>h-22-(p-lo)/(hi-lo)*(h-30);
   geo={lo,hi,step,h,w};
-  const ref=end===null?price:all[last-1].c,dist=z=>Math.abs((z.top+z.bot)/2-ref);
-  const vis=[1,-1].flatMap(d=>shown.filter(z=>z.k<last&&z.dir===d).sort((a,b)=>dist(a)-dist(b)).slice(0,3));
+  const vis=shown.filter(z=>z.k<last);
   x.save();x.beginPath();x.rect(0,0,w-55,h-20);x.clip();
   zones.forEach((z,n)=>{x.fillStyle=x.strokeStyle='#8e24aa';x.globalAlpha=.16;x.fillRect(0,Y(z.hi),w-55,Y(z.lo)-Y(z.hi));x.globalAlpha=1;x.lineWidth=n===sel?3:1;x.strokeRect(1,Y(z.hi),w-57,Y(z.lo)-Y(z.hi))});x.lineWidth=1;
   vis.forEach(z=>{const c=col(z.dir>0?'--up':'--down'),l=Math.max(0,X(z.k)),t=Y(z.dir>0?z.rem:z.top),ht=Math.max(2,Y(z.dir>0?z.bot:z.rem)-t);x.fillStyle=x.strokeStyle=c;x.globalAlpha=.08;x.fillRect(l,t,w-55-l,ht);x.globalAlpha=.4;x.strokeRect(l+.5,t+.5,w-55-l,ht)});
@@ -170,6 +169,14 @@ function draw(){
   for(let n=tags.length-1,top=h-26;n>=0;n--){tags[n].y=Math.min(tags[n].y,top);top=tags[n].y-gapY}
   tags.forEach(t=>{const text=t.off+t.text,tw=x.measureText(text).width,left=w-61-tw;
     x.fillStyle=col('--panel');x.globalAlpha=.85;x.fillRect(left-3,t.y-10,tw+6,12);x.globalAlpha=1;x.fillStyle=col(t.k);x.fillText(text,left,t.y)});
+  [true,false].forEach(above=>{
+    const mid=z=>(z.top+z.bot)/2,list=vis.filter(z=>above?mid(z)>=hi:mid(z)<=lo).sort((a,b)=>above?mid(a)-mid(b):mid(b)-mid(a));
+    if(!list.length)return;
+    const cw=104,cols=Math.min(Math.ceil(list.length/6),Math.max(1,Math.floor((w-75)/cw))),rows=Math.ceil(list.length/cols),bw=cols*cw+8,bh=rows*13+22,top=above?6:h-24-bh;
+    x.fillStyle=col('--panel');x.globalAlpha=.92;x.fillRect(6,top,bw,bh);x.strokeStyle=col('--line');x.globalAlpha=1;x.strokeRect(6.5,top+.5,bw,bh);
+    x.fillStyle=col('--mute');x.fillText(`${above?'↑ Above':'↓ Below'} (${list.length})`,12,top+13);
+    list.forEach((z,n)=>{x.fillStyle=col(z.dir>0?'--up':'--down');x.fillText(`${(z.dir>0?z.bot:z.rem).toFixed(2)}–${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`,12+Math.floor(n/rows)*cw,top+27+(n%rows)*13)});
+  });
   if(end===null){const y=Y(price);x.strokeStyle=x.fillStyle=col('--gold');x.setLineDash([2,3]);x.beginPath();x.moveTo(0,y);x.lineTo(w-55,y);x.stroke();x.setLineDash([]);x.fillRect(w-55,y-8,55,16);x.fillStyle=col('--panel');x.fillText(price.toFixed(2),w-50,y+4)}
   if(mouse){const p=lo+(h-22-mouse.y)/(h-30)*(hi-lo),b=all[from+Math.floor(mouse.x/step)];
     x.strokeStyle=col('--mute');x.setLineDash([3,3]);x.beginPath();x.moveTo(0,mouse.y);x.lineTo(w-55,mouse.y);x.moveTo(mouse.x,0);x.lineTo(mouse.x,h-20);x.stroke();x.setLineDash([]);
