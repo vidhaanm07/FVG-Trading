@@ -147,7 +147,7 @@ function draw(){
   const vis=shown.filter(z=>z.k<last);
   x.save();x.beginPath();x.rect(0,0,w-55,h-20);x.clip();
   zones.forEach((z,n)=>{x.fillStyle=x.strokeStyle='#8e24aa';x.globalAlpha=.16;x.fillRect(0,Y(z.hi),w-55,Y(z.lo)-Y(z.hi));x.globalAlpha=1;x.lineWidth=n===sel?3:1;x.strokeRect(1,Y(z.hi),w-57,Y(z.lo)-Y(z.hi))});x.lineWidth=1;
-  vis.forEach(z=>{const c=col(z.dir>0?'--up':'--down'),l=Math.max(0,X(z.k)),t=Y(z.dir>0?z.rem:z.top),ht=Math.max(2,Y(z.dir>0?z.bot:z.rem)-t);x.fillStyle=x.strokeStyle=c;x.globalAlpha=.08;x.fillRect(l,t,w-55-l,ht);x.globalAlpha=.4;x.strokeRect(l+.5,t+.5,w-55-l,ht)});
+  vis.forEach(z=>{const c=col(z.dir>0?'--up':'--down'),l=Math.max(0,X(z.k)),y1=Y(z.dir>0?z.rem:z.top),y2=Y(z.dir>0?z.bot:z.rem),ht=Math.max(13,y2-y1),t=(y1+y2-ht)/2;x.fillStyle=x.strokeStyle=c;x.globalAlpha=.08;x.fillRect(l,t,w-55-l,ht);x.globalAlpha=.4;x.strokeRect(l+.5,t+.5,w-55-l,ht)});
   x.globalAlpha=1;
   x.font='11px system-ui';
   v.forEach((b,j)=>{const k=from+j;x.fillStyle=x.strokeStyle=col(b.c>=b.o?'--up':'--down');x.beginPath();x.moveTo(X(k),Y(b.h));x.lineTo(X(k),Y(b.l));x.stroke();x.fillRect(X(k)-step*.3,Y(Math.max(b.o,b.c)),step*.6,Math.max(1,Math.abs(Y(b.o)-Y(b.c))))});
@@ -160,7 +160,7 @@ function draw(){
   if(plan&&end===null)[[plan.entry,'--gold'],[plan.sl,'--down'],[plan.tp,'--up']].forEach(([p,k])=>{
     x.strokeStyle=col(k);x.globalAlpha=.7;x.setLineDash([6,4]);x.beginPath();x.moveTo(0,Y(p));x.lineTo(w-55,Y(p));x.stroke();x.setLineDash([]);x.globalAlpha=1;
   });
-  const tags=vis.filter(z=>{const m=(z.top+z.bot)/2;return m>lo&&m<hi}).map(z=>({p:(z.dir>0?z.rem+z.bot:z.top+z.rem)/2,k:z.dir>0?'--up':'--down',text:`${(z.dir>0?z.bot:z.rem).toFixed(2)}–${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`}));
+  const tags=[];
   if(plan&&end===null)[[pos?'Entry':'Plan entry',plan.entry,'--gold'],[pos?'Stop':'Plan stop',plan.sl,'--down'],[pos?'Target':'Plan target',plan.tp,'--up']].forEach(([n,p,k])=>tags.push({p,k,text:`${n} ${p.toFixed(2)}`}));
   tags.forEach(t=>{const y=Y(t.p);t.off=y<8?'↑ ':y>h-24?'↓ ':'';t.y=Math.min(h-26,Math.max(10,y+4))});
   tags.sort((a,b)=>a.y-b.y);
@@ -169,13 +169,16 @@ function draw(){
   for(let n=tags.length-1,top=h-26;n>=0;n--){tags[n].y=Math.min(tags[n].y,top);top=tags[n].y-gapY}
   tags.forEach(t=>{const text=t.off+t.text,tw=x.measureText(text).width,left=w-61-tw;
     x.fillStyle=col('--panel');x.globalAlpha=.85;x.fillRect(left-3,t.y-10,tw+6,12);x.globalAlpha=1;x.fillStyle=col(t.k);x.fillText(text,left,t.y)});
+  x.font='bold 11px system-ui';x.fillStyle='#c2185b';
+  vis.forEach(z=>{const m=(z.top+z.bot)/2;if(m<=lo||m>=hi)return;const text=`${z.dir>0?'Buy':'Sell'} ${(z.dir>0?z.bot:z.rem).toFixed(2)}–${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`;x.fillText(text,Math.max(4,Math.min(X(z.k)+4,w-59-x.measureText(text).width)),Y(m)+4)});
+  x.font='11px system-ui';
   [true,false].forEach(above=>{
     const mid=z=>(z.top+z.bot)/2,list=vis.filter(z=>above?mid(z)>=hi:mid(z)<=lo).sort((a,b)=>above?mid(a)-mid(b):mid(b)-mid(a));
     if(!list.length)return;
-    const cw=104,cols=Math.min(Math.ceil(list.length/6),Math.max(1,Math.floor((w-75)/cw))),rows=Math.ceil(list.length/cols),bw=cols*cw+8,bh=rows*13+22,top=above?6:h-24-bh;
+    const cw=132,cols=Math.min(Math.ceil(list.length/6),Math.max(1,Math.floor((w-75)/cw))),rows=Math.ceil(list.length/cols),bw=cols*cw+8,bh=rows*13+22,top=above?6:h-24-bh;
     x.fillStyle=col('--panel');x.globalAlpha=.92;x.fillRect(6,top,bw,bh);x.strokeStyle=col('--line');x.globalAlpha=1;x.strokeRect(6.5,top+.5,bw,bh);
     x.fillStyle=col('--mute');x.fillText(`${above?'↑ Above':'↓ Below'} (${list.length})`,12,top+13);
-    list.forEach((z,n)=>{x.fillStyle=col(z.dir>0?'--up':'--down');x.fillText(`${(z.dir>0?z.bot:z.rem).toFixed(2)}–${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`,12+Math.floor(n/rows)*cw,top+27+(n%rows)*13)});
+    list.forEach((z,n)=>{x.fillStyle='#c2185b';x.fillText(`${z.dir>0?'Buy':'Sell'} ${(z.dir>0?z.bot:z.rem).toFixed(2)}–${(z.dir>0?z.rem:z.top).toFixed(2)}${z.used||z.seen?' *':''}`,12+Math.floor(n/rows)*cw,top+27+(n%rows)*13)});
   });
   if(end===null){const y=Y(price);x.strokeStyle=x.fillStyle=col('--gold');x.setLineDash([2,3]);x.beginPath();x.moveTo(0,y);x.lineTo(w-55,y);x.stroke();x.setLineDash([]);x.fillRect(w-55,y-8,55,16);x.fillStyle=col('--panel');x.fillText(price.toFixed(2),w-50,y+4)}
   if(mouse){const p=lo+(h-22-mouse.y)/(h-30)*(hi-lo),b=all[from+Math.floor(mouse.x/step)];
