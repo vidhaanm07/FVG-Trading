@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;
 <p id="mode" class="box" style="font-weight:700">Connecting to Deriv.</p>
 <div id="price"></div>
 <div class="box"><div class="grid"><label>Timeframe<select id="tf"><option value="1" selected>5 min</option><option value="3">15 min</option><option value="6">30 min</option><option value="12">1 hour</option><option value="48">4 hours</option></select></label><label>Candles shown<select id="zoom"><option>40</option><option>80</option><option selected>150</option></select></label><label>Go to date<input id="day" type="date"></label></div>
-<button id="now">Latest</button><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="full">Full screen</button><button id="drawz" aria-pressed="false">Draw zone</button><button id="undo">Delete selected zone</button>
+<button id="left">◀ Left</button><button id="right">Right ▶</button><button id="now">Latest</button><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="full">Full screen</button><button id="drawz" aria-pressed="false">Draw zone</button><button id="undo">Delete selected zone</button>
 <p id="count"></p><p id="info">Drag to scroll. Drag the price scale to change the price range. Double-click resets it.</p><canvas id="c"></canvas><p>Green: buy gaps. Red: sell gaps. Gaps outside the view are listed in the Above and Below boxes. * means partly filled. ↑ or ↓ on a plan line means it is outside the view. Line: 9-bar average.</p></div>
 <div id="alert" class="box" role="alert" hidden></div>
 <p id="status" aria-live="polite"></p>
@@ -92,11 +92,11 @@ function scan(){
   if(a.l-c.h>=g)gaps.push({dir:-1,top:a.l,bot:c.h,k:k-1,ok:ok(-1),rem:c.h,t:tfb[k-1].t});
 }
 function add(b,trade){
-  if(pos&&(trade||live))check(b,false);
+  if(pos&&trade&&!live)check(b,false);
   gaps=gaps.filter(z=>{
     const d=z.dir,edge=d>0?z.top:z.bot,age=tfb.length-z.k;
     if(d>0?b.l<=edge:b.h>=edge){
-      if(!z.used&&trade&&!pos&&z.ok){
+      if(!z.used&&trade&&!live&&!pos&&z.ok){
         const entry=d>0?Math.min(b.o,edge):Math.max(b.o,edge),sl=d>0?z.bot-num('buf'):z.top+num('buf'),risk=(entry-sl)*d;
         if(risk>0){pos={dir:d,entry,sl,tp:entry+d*risk*num('rr'),lot:num('lot')};notify(`Practice ${d>0?'BUY':'SELL'} at ${entry.toFixed(2)}, stop ${sl.toFixed(2)}, target ${pos.tp.toFixed(2)}`,d>0?2:3);check(b,true)}
       }
@@ -133,6 +133,26 @@ const live_ok=z=>{
   }
   return z.ok&&(z.dir>0?z.rem>z.bot:z.rem<z.top);
 };
+function liveTrade(p,first){
+  if(pos){
+    const d=pos.dir;
+    if(d>0?p<=pos.sl:p>=pos.sl)close(p,'Stop loss');
+    else if(d>0?p>=pos.tp:p<=pos.tp)close(p,'Take profit');
+    else if(timer&&total()+pl(pos,p)<=-num('max'))close(p,'Loss limit');
+  }
+  if(timer&&total()<=-num('max'))return stop('Stopped: loss limit reached.');
+  gaps.forEach(z=>{
+    const d=z.dir;
+    if(z.used||!(d>0?p<=z.top:p>=z.bot))return;
+    z.used=z.seen=true;
+    if(first||!z.ok||!(d>0?p>z.bot:p<z.top))return;
+    notify(`Price reached ${d>0?'bullish':'bearish'} FVG ${z.bot.toFixed(2)} to ${z.top.toFixed(2)}`,1);
+    if(!timer||pos)return;
+    const sl=d>0?z.bot-num('buf'):z.top+num('buf'),risk=(p-sl)*d;
+    pos={dir:d,entry:p,sl,tp:p+d*risk*num('rr'),lot:num('lot')};
+    notify(`Practice ${d>0?'BUY':'SELL'} at ${p.toFixed(2)}, stop ${sl.toFixed(2)}, target ${pos.tp.toFixed(2)}`,d>0?2:3);
+  });
+}
 function draw(){
   if(!bars.length){$('price').textContent='No price yet';return}
   const shown=gaps.filter(live_ok);
@@ -192,11 +212,15 @@ function draw(){
   $('log').innerHTML=trades.slice(-15).reverse().map(t=>`<tr><td>${t.dir>0?'Buy':'Sell'}</td><td>${t.entry.toFixed(2)}</td><td>${t.exit.toFixed(2)}</td><td>${t.why}</td><td class="${t.pl>0?'up':'down'}">${t.pl.toFixed(2)}</td></tr>`).join('')||'<tr><td colspan="5">Start the bot to see trades here.</td></tr>';
 }
 $('run').onclick=()=>{if(!file){$('status').textContent='The bot can start once price data arrives.';return}arm();if(timer)return stop();timer=setInterval(tick,250);$('run').textContent='Pause bot';$('status').textContent='Bot is running.'};
-$('reset').onclick=()=>{$('alert').hidden=true;reset()};
+$('reset').onclick=()=>{$('alert').hidden=true;reset();if(live){$('run').click();liveTrade(quote,true)}};
+document.addEventListener('pointerdown',arm);
 $('test').onclick=()=>{arm();notify('Test alert. This is not a trade.',2)};
-['tf','gap','ma'].forEach(id=>$(id).onchange=()=>{const on=timer;end=null;reset();if(on)$('run').click()});
+['tf','gap','ma'].forEach(id=>$(id).onchange=()=>{const on=timer;end=null;reset();if(on)$('run').click();if(live)liveTrade(quote,true)});
 $('zoom').onchange=()=>{count=num('zoom');draw()};
 const zoom=f=>{count=Math.round(Math.min(300,Math.max(20,count*f)));draw()};
+const roll=d=>{const len=series().length,e=(end===null?len:end)+d;end=e>=len?null:Math.max(Math.min(count,len),e);draw()};
+$('left').onclick=()=>roll(-Math.ceil(count/4));$('right').onclick=()=>roll(Math.ceil(count/4));
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const d=e.key==='ArrowLeft'?-5:e.key==='ArrowRight'?5:0;if(d){e.preventDefault();roll(d)}});
 $('zin').onclick=()=>zoom(.75);$('zout').onclick=()=>zoom(1.33);
 $('now').onclick=()=>{vz=1;voff=0;end=null;$('day').value='';count=num('zoom');draw()};
 $('day').onchange=()=>{
@@ -209,7 +233,7 @@ $('undo').onclick=()=>{if(sel>=0){zones.splice(sel,1);sel=-1;save();draw()}else 
 const cv=$('c'),pos_=e=>{const b=cv.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}};
 const priceAt=y=>geo.lo+(geo.h-22-y)/(geo.h-30)*(geo.hi-geo.lo);
 const stretch=f=>{vz=Math.min(8,Math.max(.1,vz*f));draw()};
-cv.onwheel=e=>{e.preventDefault();const f=e.deltaY>0?1.12:.89;e.ctrlKey||pos_(e).x>geo.w-55?stretch(f):zoom(f)};
+cv.onwheel=e=>{e.preventDefault();if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return roll(Math.sign(e.deltaX)*Math.ceil(count/30));const f=e.deltaY>0?1.12:.89;e.ctrlKey||pos_(e).x>geo.w-55?stretch(f):zoom(f)};
 cv.ondblclick=()=>{vz=1;voff=0;draw()};
 const spread=()=>{const[a,b]=[...pts.values()];return{x:Math.max(30,Math.abs(a.x-b.x)),y:Math.max(30,Math.abs(a.y-b.y))}};
 cv.onpointerdown=e=>{
@@ -261,7 +285,7 @@ function connect(){
     if(d.candles){
       const all=d.candles.map(k=>bar(k,k.epoch)),cur=all.pop();
       forming=cur;quote=cur.c;
-      if(!live){live=true;file=all;const on=timer;reset();if(on)$('run').click()}
+      if(!live){live=true;file=all;reset();$('run').click();liveTrade(quote,true)}
       else for(const x of all)if(x.t>file[file.length-1].t)push(x);
     }else if(d.ohlc&&live){
       const x=bar(d.ohlc,d.ohlc.open_time);
@@ -269,7 +293,7 @@ function connect(){
       if(x.t>forming.t&&forming.t>file[file.length-1].t)push(forming);
       forming=x;quote=x.c;
     }else return;
-    heard=Date.now();$('mode').textContent='LIVE: XAUUSD from Deriv';draw();
+    heard=Date.now();$('mode').textContent='LIVE: XAUUSD from Deriv';liveTrade(quote);draw();
   };
   ws.onclose=()=>{$('mode').textContent=live?'NOT LIVE: reconnecting, prices are old.':'NOT LIVE: cannot reach Deriv. Retrying.';setTimeout(connect,3000)};
 }
