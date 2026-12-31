@@ -75,9 +75,10 @@ Your drawn zones are saved in this browser only. The bot does not trade them.
 | Stop after total loss ($) | 30 | Stops the bot at this loss |
 | Follow 9-bar average | No | If Yes, trade only in the average's direction |
 
-- Entry is on the first return to an untouched gap, checked on completed 5-minute candles.
+- Entry is made on live prices when price enters a gap, once per gap.
 - Only one trade is open at a time.
-- Partly filled gaps are shown but not traded.
+- Partly filled gaps are traded unless **Trade partly filled gaps** is No.
+- Alerts repeat for the same gap at most once every 5 minutes.
 - Gaps expire after 200 candles of the selected timeframe.
 - Profit = price move in your favour × lot size × 100.
 
