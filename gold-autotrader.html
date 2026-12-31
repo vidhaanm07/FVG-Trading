@@ -44,6 +44,7 @@ table{width:100%;border-collapse:collapse;min-width:420px}td,th{text-align:left;
 <label>Target (times risk)<input id="rr" type="number" value="2" min="0.5" step="0.5"></label>
 <label>Lot size<input id="lot" type="number" value="0.01" min="0.01" step="0.01"></label>
 <label>Stop after total loss ($)<input id="max" type="number" value="30" min="1"></label>
+<label>Trade partly filled gaps<select id="part"><option value="1" selected>Yes</option><option value="0">No</option></select></label>
 <label>Follow 9-bar average<select id="ma"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
 </div>
 <h2>Results</h2><p id="sum"></p>
@@ -70,7 +71,7 @@ let audio=null;
 function notify(msg,times){
   const el=$('alert');el.hidden=false;el.textContent=new Date().toLocaleTimeString()+': '+msg;
   if(audio)for(let n=0;n<times;n++){const o=audio.createOscillator(),at=audio.currentTime+n*.3;o.frequency.value=880;o.connect(audio.destination);o.start(at);o.stop(at+.18)}
-  if(window.Notification&&Notification.permission==='granted')new Notification('Gold FVG autotrader',{body:msg});
+  try{if(window.Notification&&Notification.permission==='granted')new Notification('Gold FVG autotrader',{body:msg})}catch(e){}
 }
 function arm(){
   try{audio=audio||new AudioContext();audio.resume()}catch(e){}
@@ -142,14 +143,14 @@ function liveTrade(p,first){
   }
   if(timer&&total()<=-num('max'))return stop('Stopped: loss limit reached.');
   gaps.forEach(z=>{
-    const d=z.dir;
-    if(z.used||!(d>0?p<=z.top:p>=z.bot))return;
-    z.used=z.seen=true;
-    if(first||!z.ok||!(d>0?p>z.bot:p<z.top))return;
-    notify(`Price reached ${d>0?'bullish':'bearish'} FVG ${z.bot.toFixed(2)} to ${z.top.toFixed(2)}`,1);
-    if(!timer||pos)return;
+    const d=z.dir,inside=d>0?p<=z.rem&&p>z.bot:p>=z.rem&&p<z.top,entered=inside&&!z.inside,used=z.used;
+    z.inside=inside;
+    if(d>0?p<=z.top:p>=z.bot)z.used=z.seen=true;
+    if(first||!entered)return;
+    if(!(Date.now()-z.at<300000)){z.at=Date.now();notify(`Price reached ${d>0?'bullish':'bearish'} FVG ${z.bot.toFixed(2)} to ${z.top.toFixed(2)}`,1)}
+    if(!timer||pos||!z.ok||z.traded||(used&&$('part').value==='0'))return;
     const sl=d>0?z.bot-num('buf'):z.top+num('buf'),risk=(p-sl)*d;
-    pos={dir:d,entry:p,sl,tp:p+d*risk*num('rr'),lot:num('lot')};
+    z.traded=true;pos={dir:d,entry:p,sl,tp:p+d*risk*num('rr'),lot:num('lot')};
     notify(`Practice ${d>0?'BUY':'SELL'} at ${p.toFixed(2)}, stop ${sl.toFixed(2)}, target ${pos.tp.toFixed(2)}`,d>0?2:3);
   });
 }
@@ -158,7 +159,7 @@ function draw(){
   const shown=gaps.filter(live_ok);
   const price=live?quote:bars[bars.length-1].c;$('price').textContent=price.toFixed(2);
   const c=$('c'),dpr=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight||420,x=c.getContext('2d');c.width=w*dpr;c.height=h*dpr;x.scale&&x.scale(dpr,dpr);const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim();
-  const z0=shown.filter(z=>!z.used&&!z.seen).pop();let plan=null;
+  const z0=shown.filter(z=>!z.traded&&($('part').value==='1'||!z.used&&!z.seen)).pop();let plan=null;
   if(pos)plan=pos;else if(z0){const e=z0.dir>0?z0.top:z0.bot,sl=z0.dir>0?z0.bot-num('buf'):z0.top+num('buf');plan={entry:e,sl,tp:e+(e-sl)*num('rr')}}
   const N=count,all=series(),last=end===null?all.length:Math.min(end,all.length),from=Math.max(0,last-N),v=all.slice(from,last),x0=0;let lo=Math.min(...v.map(b=>b.l),...(plan&&end===null?[plan.sl,plan.tp]:[]))-1,hi=Math.max(...v.map(b=>b.h),...(plan&&end===null?[plan.sl,plan.tp]:[]))+1;
   const half=(hi-lo)/2*vz,mid=(hi+lo)/2+voff;lo=mid-half;hi=mid+half;
@@ -271,7 +272,7 @@ cv.onpointerup=cv.onpointercancel=e=>{
   drag=null;save();draw();
 };
 cv.onpointerleave=()=>{mouse=null;draw()};
-['buf','rr'].forEach(id=>$(id).oninput=draw);
+['buf','rr','part'].forEach(id=>$(id).oninput=draw);
 reset();
 let ws=null,heard=0;
 const bar=(k,t)=>({t:+t,o:+k.open,h:+k.high,l:+k.low,c:+k.close});
